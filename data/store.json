@@ -120,7 +120,7 @@
       "categoryId": "cat_mvv3ldzdg2udc",
       "price": 5000000,
       "priceOnRequest": false,
-      "stock": 7,
+      "stock": 5,
       "condition": "کارکرده",
       "warranty": "",
       "specs": {
@@ -134,13 +134,25 @@
       "hidden": false,
       "order": 3,
       "createdAt": "2026-10-30T14:59:56.080Z",
-      "updatedAt": "2026-11-11T10:54:52.968Z"
+      "updatedAt": "2026-12-09T15:55:08.763Z"
     }
   ],
   "meta": {
-    "updatedAt": "2026-11-11T11:10:18.006Z",
+    "updatedAt": "2026-12-09T15:55:20.981Z",
     "updatedBy": "پوریا صفری",
     "history": [
+      {
+        "id": "h_mxgb7p5hurla1",
+        "at": "2026-12-09T15:55:20.981Z",
+        "by": "پوریا صفری",
+        "action": "publish",
+        "summary": "به‌روزرسانی موجودی",
+        "stats": {
+          "added": 0,
+          "updated": 1,
+          "removed": 0
+        }
+      },
       {
         "id": "h_mwc0p9quqndoo",
         "at": "2026-11-11T11:10:18.006Z",
