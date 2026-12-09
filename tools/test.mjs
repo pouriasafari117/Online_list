@@ -539,6 +539,73 @@ await testAsync('در خطای raw، همان درخواست محلیِ آماد
   }
 });
 
+/* ── Recovery from an expired token without publishing setup/ ────────── */
+await testAsync('بازیابی رمز با توکن جدید فقط vault رمزگذاری‌شده را جایگزین می‌کند', async () => {
+  const { recoverVault } = await import(path.join(ROOT, 'assets/js/vault-recovery.js'));
+  const token = fakeToken('ghp_', 40);
+  const password = 'river-moon-pine-lantern-4837';
+  const repo = { owner: 'shop', repo: 'Online_list', branch: 'main' };
+  const calls = [];
+  const client = {
+    getBranch: async (branch) => { calls.push(['branch', branch]); return { exists: true }; },
+    getRepo: async () => { calls.push(['repo']); return { canPush: true }; },
+    getFile: async (file) => { calls.push(['file', file]); return { sha: 'previous-sha' }; },
+    putFile: async (payload) => { calls.push(['write', payload]); return { sha: 'new-sha' }; }
+  };
+  const { vault } = await recoverVault({ token, password, confirmation: password, repo, client });
+  const write = calls.find(([kind]) => kind === 'write')[1];
+  assert.equal(write.path, 'data/vault.json');
+  assert.equal(write.sha, 'previous-sha', 'فایل قبلی باید بدون پاک‌کردن از مخزن جایگزین شود');
+  assert.ok(!write.content.includes(token) && !write.content.includes(password), 'توکن و رمز خام نباید در کامیت باشند');
+  assert.equal((await crypto.openVault(vault, password)).token, token);
+  assert.ok(!calls.some(([, file]) => file === 'data/store.json'), 'موجودی نباید دست بخورد');
+});
+
+await testAsync('پس از حذف vault هم توکن جدید رمز را بدون نیاز به setup می‌سازد', async () => {
+  const { recoverVault } = await import(path.join(ROOT, 'assets/js/vault-recovery.js'));
+  let created = null;
+  const client = {
+    getBranch: async () => ({ exists: true }),
+    getRepo: async () => ({ canPush: true }),
+    getFile: async () => null,
+    putFile: async (payload) => { created = payload; }
+  };
+  const token = fakeToken('ghp_', 40);
+  const password = 'river-moon-pine-lantern-4837';
+  const { vault } = await recoverVault({ token, password, confirmation: password,
+    repo: { owner: 'shop', repo: 'Online_list', branch: 'main' }, client });
+  assert.equal(created.path, 'data/vault.json');
+  assert.equal(created.sha, null);
+  assert.equal((await crypto.openVault(vault, password)).token, token);
+});
+
+await testAsync('توکن بی‌مجوز و رمز ضعیف فایل امنیتی را تغییر نمی‌دهند', async () => {
+  const { recoverVault } = await import(path.join(ROOT, 'assets/js/vault-recovery.js'));
+  let writes = 0;
+  const client = {
+    getBranch: async () => ({ exists: true }),
+    getRepo: async () => ({ canPush: false }),
+    getFile: async () => { throw new Error('نباید فایل خوانده شود'); },
+    putFile: async () => { writes++; }
+  };
+  const options = { token: fakeToken('ghp_', 40), password: 'river-moon-pine-lantern-4837',
+    confirmation: 'river-moon-pine-lantern-4837', repo: { owner: 'shop', repo: 'Online_list', branch: 'main' }, client };
+  await assert.rejects(recoverVault(options), /دسترسی نوشتن/);
+  await assert.rejects(recoverVault({ ...options, password: '1234567890', confirmation: '1234567890' }), /رمز ضعیف/);
+  await assert.rejects(recoverVault({ ...options, confirmation: 'different' }), /مطابقت ندارد/);
+  assert.equal(writes, 0);
+});
+
+test('صفحهٔ عمومی به setup حذف‌شده لینک نمی‌دهد و بازیابی در پنجرهٔ ورود است', () => {
+  const admin = fs.readFileSync(path.join(ROOT, 'assets/js/admin.js'), 'utf8');
+  const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/pages.yml'), 'utf8');
+  assert.doesNotMatch(admin, /href="setup\/"/);
+  assert.match(admin, /function openRecoverySheet\(\)/);
+  assert.match(admin, /recoverVault\(/);
+  assert.match(admin, /توکن منقضی شده\؟ ساخت رمز تازه/);
+  assert.doesNotMatch(workflow, /cp -r[^\n]*\bsetup\b/);
+});
+
 /* ── Commit encoding (regression: base64 text was stored as the file) ──── */
 console.log('\n  ثبت فایل در مخزن');
 
@@ -909,8 +976,8 @@ test('مسیر تولیدی سبک و نسخه‌دار است و گرادیان
     'نسخه تازه نباید پشت site.json معطل بماند');
   assert.match(sw, /cacheFirst\(request\)/);
   assert.doesNotMatch(sw.slice(sw.indexOf('const ASSETS'), sw.indexOf('self.addEventListener')), /'\.\/assets\/js\/hero-gradient\.js'/);
-  assert.match(fs.readFileSync(path.join(ROOT, 'assets/js/fast-v24/app.js'), 'utf8'), /\.\/api\.js/);
-  assert.match(fs.readFileSync(path.join(ROOT, 'assets/js/fast-v24/admin.js'), 'utf8'), /\.\/state\.js/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'assets/js/fast-v25/app.js'), 'utf8'), /\.\/api\.js/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'assets/js/fast-v25/admin.js'), 'utf8'), /\.\/state\.js/);
 });
 
 await testAsync('کش نسخه‌دار بازدید دوباره را فوری می‌کند، اما داده و HTML تازه می‌مانند', async () => {
@@ -940,7 +1007,7 @@ await testAsync('کش نسخه‌دار بازدید دوباره را فوری 
     handlers.fetch({ request: { method: 'GET', url: origin + path, mode }, respondWith: (value) => { response = value; } });
     return (await response).text();
   };
-  const asset = '/Online_list/assets/js/fast-v24/app.js';
+  const asset = '/Online_list/assets/js/fast-v25/app.js';
   saved.set(origin + asset, new Response('cached'));
   assert.equal(await call(asset), 'cached');
   assert.equal(network, 0, 'فایل نسخه‌دار باید بدون اینترنت پاسخ بگیرد');

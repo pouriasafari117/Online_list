@@ -163,9 +163,11 @@
       <section class="help-section" id="setup">
         <h2><span class="help-num">۲</span> ساختن رمز (صفحه راه‌اندازی)</h2>
         <p class="help-lead">
-          توکن باید با یک رمز «قفل» شود تا هر بار لازم نباشد توکن را تایپ کنید. این کار در صفحهٔ
-          <code dir="ltr">/setup/</code> انجام می‌شود که عمداً فقط روی کامپیوتر خودتان اجرا می‌شود.
+          توکن باید با یک رمز «قفل» شود تا هر بار لازم نباشد توکن را تایپ کنید. در سایت،
+          <b>ورود مدیر ← تنظیم رمز با توکن جدید</b> را بزنید. صفحهٔ قدیمی <code dir="ltr">/setup/</code>
+          فقط روی کامپیوتر خودتان اجرا می‌شود و عمداً روی سایت عمومی وجود ندارد.
         </p>
+        <p>اگر می‌خواهید از ابزار محلی استفاده کنید (روش جایگزین)، مراحل زیر را روی رایانه انجام دهید:</p>
         <figure class="help-figure">
           <img src="../assets/help/13-setup.webp" width="1200" height="760" loading="lazy" alt="صفحه راه‌اندازی با فیلد توکن، نام مخزن و رمز عبور">
           <figcaption>صفحه راه‌اندازی: توکن، مخزن و رمز در یک صفحه.</figcaption>
@@ -446,7 +448,7 @@
           <li data-step="۲">عبارت تأیید <b>بازنشانی رمز</b> را بنویسید. اگر خواستید، نسخهٔ پشتیبان فایل امنیتی را دانلود کنید.</li>
           <li data-step="۳">با تأیید، <code dir="ltr">data/vault.json</code> از مخزن حذف می‌شود و از حالت مدیریت خارج می‌شوید.</li>
           <li data-step="۴">در <code dir="ltr">github.com/settings/tokens</code> توکن قدیمی را Revoke کنید و یک توکن تازه بسازید.</li>
-          <li data-step="۵">روی رایانه: <code dir="ltr">npm start</code> ← <code dir="ltr">http://localhost:8080/setup/</code> ← توکن تازه + رمز تازه ← <b>نوشتن در مخزن گیت‌هاب</b>.</li>
+          <li data-step="۵">در سایت: <b>ورود مدیر ← تنظیم رمز با توکن جدید</b> ← توکن تازه + رمز قوی ← ذخیره امن. نیازی به بازکردن <code dir="ltr">/setup/</code> نیست.</li>
           <li data-step="۶">به سایت برگردید و با رمز تازه وارد شوید.</li>
         </ol>
         <figure class="help-figure help-figure--tight">
@@ -589,7 +591,7 @@
           <img src="../assets/help/18-trouble.webp" width="1200" height="800" loading="lazy" alt="پنجره ورود مدیر با پیام قرمز «رمز عبور نادرست است» در بالای فرم و زیر فیلد رمز">
           <figcaption>مثال واقعیِ ردیف دوم جدول: رمز اشتباه. پیام هم بالای فرم و هم زیر فیلد رمز می‌آید؛ بعد از ۵ تلاش ناموفق، ورود چند ثانیه قفل می‌شود.</figcaption>
         </figure>
-              <tr><td>صفحهٔ راه‌اندازی فرم را نشان نمی‌دهد</td><td>روی دامنهٔ عمومی باز شده (عمدی)</td><td><code dir="ltr">npm start</code> ← <code dir="ltr">localhost:8080/setup/</code></td></tr>
+              <tr><td>آدرس <code dir="ltr">/setup/</code> صفحه پیدا نشد نشان می‌دهد</td><td>این ابزار عمداً فقط محلی است</td><td>در سایت: <b>ورود مدیر ← تنظیم رمز با توکن جدید</b>؛ یا محلی <code dir="ltr">localhost:8080/setup/</code></td></tr>
             </tbody>
           </table>
         </div>
