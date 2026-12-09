@@ -26,6 +26,7 @@ import {
 } from './util.js';
 import { icon } from './icons.js';
 import { hydrateIcons } from './render.js';
+import { recoverVault } from './vault-recovery.js';
 
 const REQUIRED_ACTIONS = new Set([
   'login', 'logout', 'admin-menu', 'add-menu', 'manage', 'publish', 'discard', 'settings', 'security',
@@ -166,29 +167,22 @@ async function openLogin() {
 }
 
 function openSetupSheet() {
-  const site = state.site || {};
-  const target = site.owner && site.repo ? `${site.owner}/${site.repo}` : 'مخزن شما';
+  const repo = repoConfig(state.site);
   const sheet = openSheet({
-    title: 'ورود مدیر',
-    subtitle: 'اولین بار است؟ رمز مدیریت را به توکن گیت‌هاب وصل کنید',
+    title: 'ساخت رمز مدیریت',
+    subtitle: 'توکن جدید را به یک رمز تازه وصل کنید',
     size: 'narrow',
     body: `
       <div class="stack" style="gap:16px">
         <div class="login-hero">
           <span class="login-hero__icon">${icon('key', { size: 24 })}</span>
           <div>
-            <div class="login-hero__title">هنوز رمز مدیریت ساخته نشده</div>
-            <div class="login-hero__sub">در صفحه راه‌اندازی، یک توکن گیت‌هاب بسازید و آن را با یک رمز عبور سینک کنید. رمز و توکن فقط رمزگذاری‌شده در مخزن ${escapeHtml(target)} ذخیره می‌شوند.</div>
+            <div class="login-hero__title">فایل امنیتی پیدا نشد</div>
+            <div class="login-hero__sub">با یک توکن جدید دارای دسترسی Contents: Read and write، رمز تازه بسازید. فقط توکن رمزگذاری‌شده در مخزن ${escapeHtml(repoLabel(repo))} ذخیره می‌شود.</div>
           </div>
         </div>
-        <ol class="stack" style="gap:10px;padding-inline-start:18px;list-style:decimal;font-size:var(--fs-xs);color:var(--text-2);line-height:1.9">
-          <li>یک توکن Fine-grained با دسترسی <b>Contents: Read and write</b> بسازید.</li>
-          <li>در صفحه راه‌اندازی، توکن و رمز دلخواه را وارد و ذخیره کنید.</li>
-          <li>به سایت برگردید و با همان رمز وارد شوید.</li>
-        </ol>
-        <div class="form-note">
-          ${icon('info', { size: 18 })}
-          <span>اگر قبلاً توکن را سینک کرده‌اید ولی سایت فایل امنیتی را پیدا نمی‌کند، مقدار مخزن را در <span dir="ltr">data/site.json</span> بررسی کنید.</span>
+        <div class="form-note">${icon('info', { size: 18 })}
+          <span>صفحهٔ <span dir="ltr">/setup/</span> عمداً روی سایت عمومی وجود ندارد؛ این فرمِ بازیابی در همین صفحه کار می‌کند.</span>
         </div>
       </div>
     `,
@@ -196,11 +190,71 @@ function openSetupSheet() {
       <button class="btn btn--text btn--sm" type="button" data-token-login>${icon('key', { size: 17 })} ورود موقت با توکن</button>
       <span class="spacer"></span>
       <button class="btn btn--outlined btn--sm" type="button" data-demo>${icon('visibility', { size: 17 })} پیش‌نمایش</button>
-      <a class="btn btn--filled btn--sm" href="setup/">${icon('rocket_launch', { size: 17 })} صفحه راه‌اندازی</a>
+      <button class="btn btn--filled btn--sm" type="button" data-recover>${icon('shield', { size: 17 })} تنظیم رمز با توکن جدید</button>
     `,
     onMount: (c) => {
       c.el.querySelector('[data-token-login]')?.addEventListener('click', () => { c.close(); openDirectTokenSheet(); });
       c.el.querySelector('[data-demo]')?.addEventListener('click', () => { c.close(); enterDemo(); });
+      c.el.querySelector('[data-recover]')?.addEventListener('click', () => { c.close(); openRecoverySheet(); });
+    }
+  });
+  return sheet;
+}
+
+/** The only public recovery entry point: a write-enabled GitHub token is
+ * required, and no plaintext token or password is ever committed. */
+function openRecoverySheet() {
+  const repo = repoConfig(state.repo || state.site);
+  const sheet = openSheet({
+    title: 'تنظیم رمز و توکن جدید',
+    subtitle: `مخزن هدف: ${repoLabel(repo)}`,
+    size: 'narrow',
+    body: `
+      <form id="recoveryForm" class="stack" style="gap:14px" novalidate>
+        ${errorNote('')}
+        <div class="form-note">${icon('security', { size: 18 })}
+          <span>توکن جدید فقط برای نوشتن فایل رمزگذاری‌شده به GitHub فرستاده می‌شود. رمز شما از مرورگر خارج نمی‌شود؛ کالاها و تنظیمات فروشگاه تغییر نمی‌کنند.</span>
+        </div>
+        ${fieldHtml({ label: 'توکن جدید گیت‌هاب', name: 'token', type: 'password', ltr: true, required: true, autocomplete: 'off', placeholder: 'github_pat_… یا ghp_…' })}
+        ${fieldHtml({ label: 'رمز مدیریت جدید', name: 'password', type: 'password', required: true, autocomplete: 'new-password', placeholder: 'یک عبارت طولانی و یکتا' })}
+        ${fieldHtml({ label: 'تکرار رمز جدید', name: 'confirmation', type: 'password', required: true, autocomplete: 'new-password' })}
+        ${fieldHtml({ label: 'یادآور رمز (اختیاری؛ عمومی)', name: 'hint', maxlength: 80, hint: 'خود رمز یا توکن را اینجا ننویسید.' })}
+      </form>
+    `,
+    footer: `<span class="spacer"></span>
+      <button class="btn btn--text btn--sm" type="button" data-close>انصراف</button>
+      <button class="btn btn--filled btn--sm" type="submit" form="recoveryForm" data-save>${icon('shield', { size: 17 })} ذخیره امن و ساخت رمز</button>`,
+    onMount: (c) => {
+      const form = c.el.querySelector('#recoveryForm');
+      const button = c.el.querySelector('[data-save]');
+      form.elements.namedItem('token')?.focus();
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        hideError(c);
+        if (!repo) { showError(c, 'مخزن تنظیم نشده است؛ data/site.json را بررسی کنید.'); return; }
+        setButtonBusy(button, true, 'در حال بررسی و رمزگذاری…');
+        try {
+          const { vault, api } = await recoverVault({
+            repo,
+            token: fieldValue(form, 'token'),
+            password: form.elements.namedItem('password').value,
+            confirmation: form.elements.namedItem('confirmation').value,
+            hint: fieldValue(form, 'hint')
+          });
+          state.vault = vault;
+          state.vaultUrl = null;
+          if (isAdmin()) state.api = api;
+          resetGate();
+          form.reset();
+          c.close();
+          toast('رمز و توکن جدید ذخیره شد. برای ورود، رمز تازه را وارد کنید.', { type: 'ok', duration: 7000 });
+          if (!isAdmin()) openPasswordSheet(vault);
+        } catch (err) {
+          showError(c, err?.message || 'ساخت فایل امنیتی ناموفق بود.');
+        } finally {
+          setButtonBusy(button, false);
+        }
+      });
     }
   });
   return sheet;
@@ -250,6 +304,7 @@ function openPasswordSheet(vault) {
       </form>
     `,
     footer: `
+      <button class="btn btn--text btn--sm" type="button" data-recover>توکن منقضی شده؟ ساخت رمز تازه</button>
       <button class="btn btn--text btn--sm" type="button" data-token-login>ورود موقت با توکن</button>
       <span class="spacer"></span>
       <button class="btn btn--text btn--sm" type="button" data-close>انصراف</button>
@@ -266,6 +321,7 @@ function openPasswordSheet(vault) {
         event.currentTarget.setAttribute('aria-label', show ? 'پنهان کردن رمز' : 'نمایش رمز');
         input.focus();
       });
+      c.el.querySelector('[data-recover]')?.addEventListener('click', () => { c.close(); openRecoverySheet(); });
       c.el.querySelector('[data-token-login]')?.addEventListener('click', () => { c.close(); openDirectTokenSheet(); });
       c.el.querySelector('[data-forgot]')?.addEventListener('click', () => { c.close(); openForgotPassword(); });
       form.addEventListener('submit', async (event) => {
@@ -285,7 +341,7 @@ function openPasswordSheet(vault) {
           return;
         }
         if (!repo) {
-          showError(c, 'اطلاعات مخزن در فایل امنیتی کامل نیست. صفحه راه‌اندازی را دوباره اجرا کنید.');
+          showError(c, 'اطلاعات مخزن در فایل امنیتی کامل نیست. با توکن جدید رمز را دوباره تنظیم کنید.');
           return;
         }
         setButtonBusy(submit, true, 'در حال باز کردن…');
@@ -419,7 +475,7 @@ function openDirectTokenSheet() {
       <form id="tokenForm" class="stack" style="gap:14px" novalidate>
         <div class="form-note">
           ${icon('warning', { size: 18 })}
-          <span>توکن فقط در حافظه همین تب نگه داشته می‌شود و با بستن صفحه پاک می‌شود. برای استفاده روزمره، صفحه راه‌اندازی را کامل کنید.</span>
+          <span>توکن فقط در حافظه همین تب نگه داشته می‌شود و با بستن صفحه پاک می‌شود. برای استفاده روزمره، از «رمز و توکن» رمز تازه بسازید.</span>
         </div>
         ${fieldHtml({ label: 'توکن گیت‌هاب', name: 'token', placeholder: 'github_pat_… یا ghp_…', required: true, ltr: true, autocomplete: 'off' })}
         <div class="grid-2">
@@ -463,7 +519,7 @@ function openDirectTokenSheet() {
         try {
           await unlockAndEnter({ vault: null, repo, token: values.token, adminName: values.adminName });
           c.close();
-          toast('با توکن وارد شدید. برای ساخت رمز تازه: تنظیمات ← رمز و توکن ← ریست کلی رمزها', { type: 'info', duration: 7000 });
+          toast('با توکن وارد شدید. برای ساخت رمز تازه: تنظیمات ← رمز و توکن ← ساخت رمز جدید', { type: 'info', duration: 7000 });
         } catch (err) {
           setButtonBusy(submit, false);
           showError(c, err?.message || 'اتصال ناموفق بود.');
@@ -476,8 +532,8 @@ function openDirectTokenSheet() {
 /**
  * Recovery guide opened from the login sheet. Because the password is never
  * stored anywhere, "forgot my password" always means creating a new vault:
- * either from a temporary-token session (then the full reset) or by rerunning
- * the local /setup/ page with a fresh token.
+ * a write-enabled token can directly replace the old vault in the recovery
+ * dialog, without deleting stock data or publishing the local setup page.
  */
 function openForgotPassword() {
   openSheet({
@@ -494,9 +550,8 @@ function openForgotPassword() {
         <div class="sheet__section">
           <div class="sheet__legend">${icon('key', { size: 18 })} راه اول — توکن گیت‌هاب را دارید</div>
           <ol class="cred-steps">
-            <li><span class="cred-steps__num">۱</span><b>ورود موقت با توکن</b> را بزنید و توکن فعلی را وارد کنید.</li>
-            <li><span class="cred-steps__num">۲</span>تنظیمات ← رمز و توکن ← <b>ریست کلی رمزها</b>؛ فایل امنیتی از مخزن حذف می‌شود.</li>
-            <li><span class="cred-steps__num">۳</span>صفحهٔ راه‌اندازی را روی رایانه باز کنید و <b>توکن تازه + رمز تازه</b> بسازید.</li>
+            <li><span class="cred-steps__num">۱</span><b>تنظیم رمز با توکن جدید</b> را در پایین همین پنجره بزنید.</li>
+            <li><span class="cred-steps__num">۲</span>توکن دارای دسترسی نوشتن و رمز تازه را وارد کنید؛ فایل امنیتی قبلی مستقیم جایگزین می‌شود.</li>
           </ol>
         </div>
         <div class="sheet__section">
@@ -504,7 +559,7 @@ function openForgotPassword() {
           <p class="danger-zone__desc">
             یک توکن تازه در
             <a href="https://github.com/settings/tokens" target="_blank" rel="noopener" dir="ltr">github.com/settings/tokens</a>
-            بسازید، بعد <a href="setup/">صفحهٔ راه‌اندازی</a> را روی رایانه اجرا کنید؛ فایل امنیتی با رمز تازه
+            بسازید، بعد دکمهٔ «تنظیم رمز با توکن جدید» را در همین پنجره بزنید؛ فایل امنیتی با رمز تازه
             بازنویسی می‌شود. لیست کالاها، دسته‌ها و تنظیمات فروشگاه دست نمی‌خورد.
           </p>
         </div>
@@ -512,11 +567,13 @@ function openForgotPassword() {
     `,
     footer: `
       <button class="btn btn--text btn--sm" type="button" data-token>ورود موقت با توکن</button>
+      <button class="btn btn--filled btn--sm" type="button" data-recover>تنظیم رمز با توکن جدید</button>
       <span class="spacer"></span>
       <button class="btn btn--filled btn--sm" type="button" data-close>فهمیدم</button>
     `,
     onMount: (c) => {
       c.el.querySelector('[data-token]')?.addEventListener('click', () => { c.close(); openDirectTokenSheet(); });
+      c.el.querySelector('[data-recover]')?.addEventListener('click', () => { c.close(); openRecoverySheet(); });
     }
   });
 }
@@ -1421,13 +1478,17 @@ function openSecurity() {
       body: `
         <div class="form-note">
           ${icon('info', { size: 18 })}
-          <span>این نشست با «توکن موقت» باز شده و فایل امنیتی در دسترس نیست. برای ساخت رمز، صفحه راه‌اندازی را کامل کنید.</span>
+          <span>این نشست با «توکن موقت» باز شده است. می‌توانید همین‌جا با توکن دارای دسترسی نوشتن، رمز تازه بسازید.</span>
         </div>
-        <p class="t-xs" style="margin-top:12px;color:var(--text-3);line-height:1.9">با صفحه راه‌اندازی می‌توانید همین توکن را با یک رمز عبور سینک کنید؛ از آن به بعد ورود فقط با رمز انجام می‌شود.</p>
+        <p class="t-xs" style="margin-top:12px;color:var(--text-3);line-height:1.9">بعد از ذخیرهٔ فایل امنیتی، از این پس با رمز تازه وارد شوید.</p>
       `,
       footer: `<span class="spacer"></span>
         <button class="btn btn--text btn--sm btn--danger" type="button" data-reset-credential>${icon('refresh', { size: 17 })} حذف فایل امنیتی</button>
-        <a class="btn btn--filled btn--sm" href="setup/">${icon('rocket_launch', { size: 17 })} صفحه راه‌اندازی</a>`
+        <button class="btn btn--filled btn--sm" type="button" data-recover>${icon('shield', { size: 17 })} ساخت رمز جدید</button>`
+    });
+    document.querySelector('dialog.sheet[open] [data-recover]')?.addEventListener('click', () => {
+      document.querySelectorAll('dialog.sheet[open]').forEach((d) => { try { d.close(); } catch { /* ignore */ } });
+      openRecoverySheet();
     });
     document.querySelector('dialog.sheet[open] [data-reset-credential]')?.addEventListener('click', () => {
       document.querySelectorAll('dialog.sheet[open]').forEach((d) => { try { d.close(); } catch { /* ignore */ } });
@@ -1483,7 +1544,7 @@ function openSecurity() {
           <div class="sheet__legend">${icon('refresh', { size: 18 })} ریست کلی رمزها</div>
           <p class="danger-zone__desc">
             فایل امنیتی (رمز و توکنِ رمزگذاری‌شده) از مخزن حذف می‌شود. بعد از آن ورود با رمز ممکن نیست
-            تا دوباره صفحهٔ راه‌اندازی را باز کنید و <b>توکن تازه + رمز تازه</b> بسازید.
+            تا با یک <b>توکن تازه + رمز تازه</b> در پنجرهٔ بازیابی همین سایت، فایل جدید بسازید.
             لیست کالاها، دسته‌ها و تنظیمات فروشگاه پاک نمی‌شود.
             <br>
             اگر فقط می‌خواهید رمز را عوض کنید و توکن بماند، از بخش <b>ریست رمز عبور</b> بالا استفاده کنید.
@@ -1652,7 +1713,7 @@ function openSecurity() {
 /**
  * Removes data/vault.json from the repository. Afterwards the site has no
  * password and no token at all, so the owner must fetch a new GitHub token and
- * set a new password in /setup/ — exactly the first-run flow. The inventory
+ * create a new vault with a write-enabled token in the recovery dialog. The inventory
  * file is untouched. Works from a temporary-token session too, which is the
  * way out when the password is forgotten.
  */
@@ -1679,7 +1740,7 @@ function openCredentialReset() {
           <div>
             <b>بعد از این کار، ورود با رمز ممکن نیست</b>
             <p>فایل <span dir="ltr">data/vault.json</span> حذف می‌شود؛ یعنی هیچ رمز و هیچ توکنی روی سایت نمی‌ماند.
-            برای برگشتن باید یک <b>توکن تازه</b> در گیت‌هاب بسازید و در صفحهٔ راه‌اندازی یک <b>رمز تازه</b> بگذارید.</p>
+            برای برگشتن باید با توکن تازه، در همین سایت یک رمز تازه بسازید.</p>
           </div>
         </div>
         <div class="reset-summary">
@@ -1789,20 +1850,17 @@ function openCredentialResetDone({ commitUrl = null, already = false } = {}) {
           </li>
           <li>
             <span class="cred-steps__num">۲</span>
-            <b>صفحهٔ راه‌اندازی را روی رایانه باز کنید:</b>
-            <code dir="ltr">npm start</code> ← <code dir="ltr">http://localhost:8080/setup/</code>
+            <b>از همین سایت رمز تازه بسازید:</b> دکمهٔ «تنظیم رمز با توکن جدید» را بزنید.
           </li>
           <li>
             <span class="cred-steps__num">۳</span>
-            توکن تازه و رمز تازه را وارد کنید؛ زیر کادر رمز، تخمین زمان شکستن را ببینید.
-            بعد <b>ساخت فایل امنیتی</b> ← <b>نوشتن در مخزن گیت‌هاب</b>.
+            توکن و رمز قوی را وارد و ذخیره کنید. فقط فایل امنیتی رمزگذاری‌شده در مخزن نوشته می‌شود.
           </li>
           <li><span class="cred-steps__num">۴</span>به سایت برگردید و با رمز تازه وارد شوید.</li>
         </ol>
         <div class="form-note">
           ${icon('info', { size: 18 })}
-          <span>اگر رمز را فراموش کرده بودید، همین مسیر جواب می‌دهد: با «ورود موقت با توکن» وارد شوید،
-          فایل امنیتی را پاک کنید و از نو رمز بسازید.</span>
+          <span>برای تعویض توکن منقضی‌شده لازم نیست فایل امنیتی را پاک کنید؛ پنجرهٔ بازیابی آن را مستقیم جایگزین می‌کند.</span>
         </div>
       </div>
     `,
@@ -1810,8 +1868,11 @@ function openCredentialResetDone({ commitUrl = null, already = false } = {}) {
       <span class="spacer"></span>
       ${commitUrl ? `<a class="btn btn--text btn--sm" href="${escapeHtml(commitUrl)}" target="_blank" rel="noopener">${icon('open_in_new', { size: 17 })} کامیت حذف</a>` : ''}
       <a class="btn btn--text btn--sm" href="help/#security">${icon('help', { size: 17 })} راهنما</a>
-      <button class="btn btn--filled btn--sm" type="button" data-close>باشه</button>
-    `
+      <button class="btn btn--filled btn--sm" type="button" data-recover>تنظیم رمز با توکن جدید</button>
+    `,
+    onMount: (c) => {
+      c.el.querySelector('[data-recover]')?.addEventListener('click', () => { c.close(); openRecoverySheet(); });
+    }
   });
 }
 
@@ -2055,7 +2116,7 @@ async function openPublish() {
   if (isDemo()) {
     await alertDialog({
       title: 'انتشار در پیش‌نمایش ممکن نیست',
-      message: 'در حالت پیش‌نمایش هیچ توکنی وجود ندارد. برای انتشار واقعی، از صفحه راه‌اندازی توکن را با رمز سینک کنید.',
+      message: 'در حالت پیش‌نمایش توکنی وجود ندارد. برای انتشار واقعی، با توکن دارای دسترسی نوشتن یک رمز تازه بسازید.',
       iconName: 'info'
     });
     return;
