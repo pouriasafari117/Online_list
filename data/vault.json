@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "alg": "AES-256-GCM",
+  "kdf": {
+    "name": "PBKDF2",
+    "hash": "SHA-256",
+    "iterations": 600000,
+    "salt": "i89pVBymj1fUXWy9RV4BPQ=="
+  },
+  "repo": {
+    "owner": "pouriasafari117",
+    "repo": "Online_list",
+    "branch": "main"
+  },
+  "hint": "دو تا رمز عادی",
+  "cipher": {
+    "iv": "cLHW7wIfmHeugGJZ",
+    "data": "/BV+kHOSCWp8IbX9m1FrNq1eCUKdpORo1dxzlIkJHSxq0RgYwiqA2N4dtKnNxT1CLhAyQ2KK/FSv1Ni84EW0jei74AJYsKXVqc0A/NqOJQ2wn7c/bPV/eherPnfAfyL/7An8uJPe4Cjn1H4o7FpX0+ZOYPeyeoNtnPzu4rbi7dyFqVh3"
+  },
+  "createdAt": "2026-12-09T15:55:02.349Z"
+}
